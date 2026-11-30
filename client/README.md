@@ -1,16 +1,35 @@
-# React + Vite
+# NEXORA · Cliente web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend de NEXORA construido con React 19, Vite, Tailwind CSS 4 y React Router. Consume la API del directorio `server`.
 
-Currently, two official plugins are available:
+## Requisitos
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 20 o superior
+- El backend de `server` en ejecución (por defecto en `http://localhost:3000`)
 
-## React Compiler
+## Comandos
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Comando | Descripción |
+| --- | --- |
+| `npm install` | Instala las dependencias |
+| `npm run dev` | Inicia Vite en modo desarrollo (`http://localhost:5173`) |
+| `npm run build` | Genera la versión de producción en `dist/` |
+| `npm run preview` | Sirve localmente la versión generada |
+| `npm run lint` | Revisa el código con ESLint |
+| `npm test` | Ejecuta las pruebas unitarias con Jest |
+| `npm run test:e2e` | Ejecuta el flujo E2E con Playwright (ver [E2E.md](E2E.md)) |
 
-## Expanding the ESLint configuration
+## Estructura
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```
+src/
+├── components/   Sidebar, Topbar y otros componentes compartidos
+├── context/      AuthContext y AlertasGerencialesContext
+├── layouts/      DashboardLayout
+├── pages/        Una página por módulo (CRM, Ventas, Finanzas, Logística, ...)
+├── router/       AppRouter con las rutas protegidas
+├── services/     Cliente HTTP hacia la API (api.js)
+└── utils/        Utilidades, como el control de permisos por rol
+```
+
+Las pruebas unitarias viven junto al código (`*.test.js`) y las E2E en `e2e/`.
