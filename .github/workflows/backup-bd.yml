@@ -1,41 +1,84 @@
-# Respaldo programado de la base de datos de NEXORA en GitHub Actions (cron en la nube).
-# Requisito: en GitHub > Settings > Secrets and variables > Actions, crear el secreto
-# DATABASE_URL con la "External Database URL" de Render.
+
+# Respaldo programado de la base de datos NEXORA mediante GitHub Actions.
+# Requisito: configurar DATABASE_URL en GitHub Secrets.
+
 name: Backup diario BD NEXORA
 
 on:
   schedule:
-    - cron: "0 7 * * *"     # 07:00 UTC = 02:00 hora de Lima, todos los días
-  workflow_dispatch:         # permite ejecutarlo manualmente desde la pestaña Actions
+    - cron: "0 7 * * *"  # 02:00 AM hora de Perú
+
+  workflow_dispatch:
 
 jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     steps:
-      - name: Instalar cliente PostgreSQL 17
+      # 1. Instalar PostgreSQL 18
+      - name: Instalar cliente PostgreSQL 18
         run: |
           sudo apt-get update -y
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y postgresql-client-17
+          sudo apt-get install -y postgresql-client-18
 
+      # 2. Comprobar versión instalada
+      - name: Verificar versión PostgreSQL
+        run: |
+          PGBIN=/usr/lib/postgresql/18/bin
+          $PGBIN/pg_dump --version
+          $PGBIN/pg_restore --version
+
+      # 3. Generar y verificar respaldo
       - name: Generar y verificar respaldo
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
         run: |
           set -euo pipefail
-          PGBIN=/usr/lib/postgresql/17/bin
+
+          if [ -z "$DATABASE_URL" ]; then
+            echo "ERROR: No se configuró DATABASE_URL"
+            exit 1
+          fi
+
+          PGBIN=/usr/lib/postgresql/18/bin
+
           FECHA=$(TZ=America/Lima date +%Y%m%d_%H%M)
           FILE="nexora_backup_${FECHA}.dump"
+
           URL="$DATABASE_URL"
-          [[ "$URL" != *sslmode=* ]] && URL="${URL}$([[ "$URL" == *\?* ]] && echo '&' || echo '?')sslmode=require"
-          $PGBIN/pg_dump --dbname="$URL" --format=custom --no-owner --no-privileges --file="$FILE"
+
+          if [[ "$URL" != *sslmode=* ]]; then
+            URL="${URL}$([[ "$URL" == *\?* ]] && echo '&' || echo '?')sslmode=require"
+          fi
+
+          $PGBIN/pg_dump \
+            --dbname="$URL" \
+            --format=custom \
+            --no-owner \
+            --no-privileges \
+            --file="$FILE"
+
           test -s "$FILE"
-          echo "Objetos en el respaldo: $($PGBIN/pg_restore --list "$FILE" | grep -vc '^;')"
+
+          $PGBIN/pg_restore --list "$FILE" > restore-list.txt
+
+          OBJETOS=$(grep -vc '^;' restore-list.txt || true)
+
+          echo "Objetos en el respaldo: $OBJETOS"
+
+          if [ "$OBJETOS" -eq 0 ]; then
+            echo "ERROR: El respaldo no contiene objetos."
+            exit 1
+          fi
+
           ls -lh "$FILE"
 
-      - name: Guardar respaldo como artefacto (30 días)
+      # 4. Guardar respaldo en GitHub
+      - name: Guardar respaldo como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: nexora-backup-${{ github.run_number }}
