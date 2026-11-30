@@ -34,3 +34,16 @@ El login usa el `username` y la contraseña del usuario. La sesión vence a las 
 ## Validación y contratos de API
 
 El servidor usa Zod para validar y normalizar los cuerpos de login, usuarios y CRM, además de los IDs de ruta. Las solicitudes inválidas responden con HTTP 400 y detalles por campo. Los DTO de salida limitan las propiedades que se devuelven para usuarios, clientes, leads, oportunidades, responsables y seguimientos.
+
+## Respaldos de la base de datos
+
+Los scripts de `scripts/` generan respaldos de PostgreSQL en formato custom (`.dump`), comprueban que sean válidos con `pg_restore --list` y borran los que superan la retención (28 días por defecto). Toman `DATABASE_URL` del parámetro, de la variable de entorno o de `server/.env`. Los archivos se guardan en `backups/`, que está en `.gitignore`.
+
+| Script | Uso |
+| --- | --- |
+| `scripts/backup.ps1` | Respaldo manual en Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\backup.ps1` |
+| `scripts/registrar-tarea-backup.ps1` | Registra el respaldo diario (02:00) en el Programador de tareas de Windows. Ejecutar una vez como administrador |
+| `scripts/backup.sh` | Respaldo en Linux, WSL o Git Bash; se puede programar con cron |
+| `scripts/restore.ps1` | Restaura un `.dump` en una base de **prueba** para validar el respaldo: `.\scripts\restore.ps1 -TargetUrl "postgresql://..."` |
+
+Además, el workflow `.github/workflows/backup-bd.yml` genera un respaldo diario a las 02:00 (hora de Perú) y lo guarda 30 días como artefacto de GitHub Actions. Requiere el secreto `DATABASE_URL` en la configuración del repositorio.
