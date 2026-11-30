@@ -1,0 +1,43 @@
+# Respaldo programado de la base de datos de NEXORA en GitHub Actions (cron en la nube).
+# Requisito: en GitHub > Settings > Secrets and variables > Actions, crear el secreto
+# DATABASE_URL con la "External Database URL" de Render.
+name: Backup diario BD NEXORA
+
+on:
+  schedule:
+    - cron: "0 7 * * *"     # 07:00 UTC = 02:00 hora de Lima, todos los días
+  workflow_dispatch:         # permite ejecutarlo manualmente desde la pestaña Actions
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Instalar cliente PostgreSQL 17
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Generar y verificar respaldo
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          PGBIN=/usr/lib/postgresql/17/bin
+          FECHA=$(TZ=America/Lima date +%Y%m%d_%H%M)
+          FILE="nexora_backup_${FECHA}.dump"
+          URL="$DATABASE_URL"
+          [[ "$URL" != *sslmode=* ]] && URL="${URL}$([[ "$URL" == *\?* ]] && echo '&' || echo '?')sslmode=require"
+          $PGBIN/pg_dump --dbname="$URL" --format=custom --no-owner --no-privileges --file="$FILE"
+          test -s "$FILE"
+          echo "Objetos en el respaldo: $($PGBIN/pg_restore --list "$FILE" | grep -vc '^;')"
+          ls -lh "$FILE"
+
+      - name: Guardar respaldo como artefacto (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-backup-${{ github.run_number }}
+          path: nexora_backup_*.dump
+          retention-days: 30
