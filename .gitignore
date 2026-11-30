@@ -5,3 +5,8 @@ server/.env
 *.log
 client/playwright-report/
 client/test-results/
+
+# Respaldos de bases de datos
+backups/
+*.dump
+*.backup
