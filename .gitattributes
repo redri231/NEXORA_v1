@@ -1,0 +1,11 @@
+# Normaliza los finales de línea en el repositorio.
+* text=auto
+
+# Los scripts de shell deben usar LF; con CRLF fallan en Linux, WSL y Git Bash.
+*.sh text eol=lf
+
+# Archivos binarios
+*.png binary
+*.jpg binary
+*.ico binary
+*.dump binary
